@@ -222,7 +222,12 @@ async function redactarLote(lote: AspectoGuia[]): Promise<FilaRedactada[]> {
     messages: [{ role: 'user', content: entrada }],
   });
   if (respuesta.stop_reason === 'max_tokens') throw new Error('La redacción del esquema se cortó por límite de tokens.');
-  return extraerToolUse<{ aspectos: FilaRedactada[] }>(respuesta, HERRAMIENTA_ESQUEMA.name).aspectos ?? [];
+  // A veces el modelo entrega la lista como texto JSON: se convierte, y si no es una lista se informa el error.
+  const crudo: unknown = extraerToolUse<{ aspectos: unknown }>(respuesta, HERRAMIENTA_ESQUEMA.name).aspectos;
+  const leido: unknown = typeof crudo === 'string' ? JSON.parse(crudo) : crudo;
+  const lista: unknown = Array.isArray(leido) ? leido : (leido as { aspectos?: unknown } | null)?.aspectos;
+  if (!Array.isArray(lista)) throw new Error('La redacción del esquema no devolvió una lista de aspectos.');
+  return lista as FilaRedactada[];
 }
 
 /**
